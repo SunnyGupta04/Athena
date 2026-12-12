@@ -7,6 +7,10 @@ from groq import Groq
 
 load_dotenv()
 
+# On Streamlit Community Cloud, the key comes from the app's Secrets settings
+if "GROQ_API_KEY" in st.secrets:
+    os.environ["GROQ_API_KEY"] = st.secrets["GROQ_API_KEY"]
+
 # Build the search index the first time the app starts on a new server
 if not os.path.exists("athena_db"):
     import build_index
