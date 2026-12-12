@@ -1,4 +1,4 @@
-﻿import os
+import os
 import hashlib
 import streamlit as st
 import chromadb
@@ -6,6 +6,11 @@ from dotenv import load_dotenv
 from groq import Groq
 
 load_dotenv()
+
+# Build the search index the first time the app starts on a new server
+if not os.path.exists("athena_db"):
+    import build_index
+
 client = Groq(api_key=os.getenv("GROQ_API_KEY"))
 db = chromadb.PersistentClient(path="athena_db")
 collection = db.get_collection(name="athena_docs")
