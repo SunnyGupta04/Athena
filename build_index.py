@@ -1,4 +1,4 @@
-import chromadb
+﻿import chromadb
 from docx import Document
 
 # Read the company document
@@ -18,7 +18,7 @@ while start < len(words):
 client = chromadb.PersistentClient(path="athena_db")
 collection = client.get_or_create_collection(name="athena_docs")
 
-collection.add(
+collection.upsert(
     documents=chunks,
     ids=[f"chunk_{i}" for i in range(len(chunks))],
 )
