@@ -33,9 +33,10 @@ st.markdown("""
 .athena-status {margin-left: auto; background: #22c55e; color: white; padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 600;}
 [data-testid="stChatMessage"] {background: white; border-radius: 14px; padding: 12px 16px; box-shadow: 0 1px 4px rgba(0,0,0,0.06); margin-bottom: 10px;}
 .empty {text-align: center; color: #475569; padding: 18px 0 8px 0;}
-.st-key-voice_box {position: fixed; right: 24px; bottom: 96px; width: 300px; background: white; border-radius: 16px; box-shadow: 0 8px 28px rgba(0,0,0,0.18); padding: 14px 16px; z-index: 1000; border-top: 4px solid #1e4fa3;}
-.voice-title {font-weight: 700; color: #0b2a5b; margin: 0 0 4px 0; font-size: 16px;}
-.voice-hint {font-size: 12px; color: #64748b; margin: 0 0 8px 0;}
+.st-key-voice_fab {position: fixed; right: 28px; bottom: 28px; z-index: 1000; width: auto;}
+.st-key-voice_fab button {width: 68px; height: 68px; border-radius: 50%; background: linear-gradient(135deg, #1e4fa3, #0b2a5b); color: white; font-size: 32px; border: none; box-shadow: 0 6px 18px rgba(11,42,91,0.4);}
+.st-key-voice_fab button:hover {transform: scale(1.06); color: white;}
+.st-key-voice_fab button p {font-size: 32px; margin: 0;}
 </style>
 """, unsafe_allow_html=True)
 
@@ -71,11 +72,13 @@ def transcribe(audio_bytes):
 # Header bar with the Athena name
 st.markdown('<div class="athena-header"><div class="athena-logo">A</div><div><p class="athena-title">Athena</p><p class="athena-sub">Internal IT Support Assistant</p></div><div class="athena-status">● Online</div></div>', unsafe_allow_html=True)
 
-# Voice agent panel, fixed to the bottom-right corner by the CSS above
-with st.container(key="voice_box"):
-    st.markdown('<p class="voice-title">🎙️ Voice Assistant</p><p class="voice-hint">Click record, speak your question, then click stop.</p>', unsafe_allow_html=True)
-    recording = st.audio_input("Record your question", label_visibility="collapsed")
-    speak_answers = st.checkbox("Speak answers aloud", value=True)
+# Robot button in the bottom-right corner. Clicking it opens the voice panel.
+with st.container(key="voice_fab"):
+    with st.popover("🤖"):
+        st.markdown("**🎙️ Athena Voice Assistant**")
+        st.caption("Click record, speak your question, then click stop.")
+        recording = st.audio_input("Record your question", label_visibility="collapsed")
+        speak_answers = st.checkbox("Speak answers aloud", value=True)
 
 voice_question = None
 if recording is not None:
