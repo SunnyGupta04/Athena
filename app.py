@@ -100,26 +100,21 @@ st.markdown("""
         linear-gradient(160deg, #06152e 0%, #0b2d55 55%, #0e4f6e 100%);
     font-family: "Segoe UI", Arial, sans-serif;
 }
-/* Space at the top for the fixed heading, and at the bottom for the input bar */
-.block-container {max-width: 860px; padding-top: 330px; padding-bottom: 130px;}
+/* Room at the top for the heading, and at the bottom so answers are not hidden behind the input bar */
+.block-container {max-width: 860px; padding-top: 2rem; padding-bottom: 150px;}
 
-/* Fixed top area: heading and example questions always visible */
-.st-key-top_area {
-    position: fixed; top: 0; left: 50%; transform: translateX(-50%);
-    width: min(860px, 94vw); z-index: 997;
-    padding: 22px 0 6px 0;
-}
-.hero {text-align: center;}
+/* Heading and examples scroll with the page */
+.hero {text-align: center; padding: 8px 0 4px 0;}
 .hero h1 {color: #ffffff; font-size: 44px; font-weight: 800; margin: 0; letter-spacing: -0.5px;}
 .hero h1 span {color: #5eead4;}
 .hero p {color: #cbd5e1; font-size: 16px; margin-top: 8px;}
 .examples-note {color: #e2e8f0; text-align: center; margin: 12px 0 6px 0; font-size: 14px;}
-.st-key-top_area div.stButton > button {background: rgba(255,255,255,0.10); color: #ffffff; border: 1px solid rgba(255,255,255,0.35); border-radius: 12px;}
-.st-key-top_area div.stButton > button:hover {border-color: #5eead4; color: #5eead4;}
+div.stButton > button {background: rgba(255,255,255,0.10); color: #ffffff; border: 1px solid rgba(255,255,255,0.35); border-radius: 12px;}
+div.stButton > button:hover {border-color: #5eead4; color: #5eead4;}
 
-/* Answers shown directly on the page, on light cards */
+/* Answers on light cards */
 [data-testid="stChatMessage"] {background: rgba(255,255,255,0.95); border-radius: 14px; padding: 12px 16px; margin-bottom: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.18); color: #0f172a;}
-[data-testid="stChatMessage"] p, [data-testid="stChatMessage"] li {color: #0f172a; font-size: 15px;}
+[data-testid="stChatMessage"] p, [data-testid="stChatMessage"] li, [data-testid="stChatMessage"] td, [data-testid="stChatMessage"] th {color: #0f172a; font-size: 15px;}
 
 /* Input bar fixed at the bottom */
 .st-key-dock {
@@ -146,27 +141,34 @@ if "history" not in st.session_state:
 if "pending" not in st.session_state:
     st.session_state.pending = None
 
-# Top area: heading, example questions, and clear button. Always visible.
-with st.container(key="top_area"):
-    st.markdown(
-        '<div class="hero"><h1>Welcome to <span>Athena</span></h1>'
-        '<p>Your internal IT and office assistant. Type or speak your question below.</p></div>',
-        unsafe_allow_html=True,
-    )
-    st.markdown('<p class="examples-note">Try one of these:</p>', unsafe_allow_html=True)
-    examples = [
-        "How do I move a mailbox to a new database?",
-        "What does a batch move command do?",
-        "How do I check the status of a move request?",
-    ]
-    cols = st.columns(3)
-    for i, (col, example) in enumerate(zip(cols, examples)):
-        if col.button(example, use_container_width=True, key=f"ex_{i}"):
-            st.session_state.pending = example
-    if st.session_state.history:
-        if st.button("Clear chat"):
-            st.session_state.history = []
-            st.rerun()
+# Heading and examples
+st.markdown(
+    '<div class="hero"><h1>Welcome to <span>Athena</span></h1>'
+    '<p>Your internal IT and office assistant. Type or speak your question below.</p></div>',
+    unsafe_allow_html=True,
+)
+st.markdown('<p class="examples-note">Try one of these:</p>', unsafe_allow_html=True)
+examples = [
+    "How do I move a mailbox to a new database?",
+    "What does a batch move command do?",
+    "How do I check the status of a move request?",
+]
+cols = st.columns(3)
+for i, (col, example) in enumerate(zip(cols, examples)):
+    if col.button(example, use_container_width=True, key=f"ex_{i}"):
+        st.session_state.pending = example
+
+if st.session_state.history:
+    if st.button("Clear chat"):
+        st.session_state.history = []
+        st.rerun()
+
+# Answers appear here, newest first, and scroll with the page
+for item in reversed(st.session_state.history):
+    with st.chat_message("user", avatar="🧑‍💼"):
+        st.write(item["q"])
+    with st.chat_message("assistant", avatar="🤖"):
+        st.write(item["a"])
 
 # The input bar: robot picture, text box, voice recorder, send button
 audio_bytes = None
@@ -217,10 +219,4 @@ if question:
     with st.spinner("Athena is working on it..."):
         answer = ask_athena(question)
     st.session_state.history.append({"q": question, "a": answer})
-
-# Answers appear directly on the page, newest first, under the examples
-for item in reversed(st.session_state.history):
-    with st.chat_message("user", avatar="🧑‍💼"):
-        st.write(item["q"])
-    with st.chat_message("assistant", avatar="🤖"):
-        st.write(item["a"])
+    st.rerun()
