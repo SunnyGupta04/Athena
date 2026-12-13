@@ -96,27 +96,34 @@ st.markdown("""
         linear-gradient(160deg, #06152e 0%, #0b2d55 55%, #0e4f6e 100%);
     font-family: "Segoe UI", Arial, sans-serif;
 }
-.block-container {max-width: 860px; padding-top: 1.5rem; padding-bottom: 60px;}
+.block-container {padding-top: 0; padding-bottom: 0; max-width: 100%;}
 
-.hero {text-align: center; padding: 8px 0 4px 0;}
+/* Fixed top area: heading and example questions always visible */
+.st-key-top_area {
+    position: fixed; top: 0; left: 50%; transform: translateX(-50%);
+    width: min(860px, 94vw); z-index: 997;
+    padding: 22px 0 6px 0;
+}
+.hero {text-align: center;}
 .hero h1 {color: #ffffff; font-size: 44px; font-weight: 800; margin: 0; letter-spacing: -0.5px;}
 .hero h1 span {color: #5eead4;}
 .hero p {color: #cbd5e1; font-size: 16px; margin-top: 8px;}
+.examples-note {color: #e2e8f0; text-align: center; margin: 12px 0 6px 0; font-size: 14px;}
+.st-key-top_area div.stButton > button {background: rgba(255,255,255,0.10); color: #ffffff; border: 1px solid rgba(255,255,255,0.35); border-radius: 12px;}
+.st-key-top_area div.stButton > button:hover {border-color: #5eead4; color: #5eead4;}
 
-.examples-note {color: #e2e8f0; text-align: center; margin-top: 12px; font-size: 14px;}
-div.stButton > button {background: rgba(255,255,255,0.10); color: #ffffff; border: 1px solid rgba(255,255,255,0.35); border-radius: 12px;}
-div.stButton > button:hover {border-color: #5eead4; color: #5eead4;}
-
+/* Chat box: fills the space between the top area and the input bar, scrolls inside itself */
 .st-key-chat_box {
-    position: fixed; bottom: 112px; left: 50%; transform: translateX(-50%);
-    width: min(620px, 90vw); z-index: 998;
+    position: fixed; top: 300px; bottom: 112px; left: 50%; transform: translateX(-50%);
+    width: min(760px, 92vw); z-index: 998; overflow-y: auto;
     background: linear-gradient(180deg, #f7f1e3 0%, #e9dcc0 100%);
     border: 2px solid #b08d57; border-radius: 18px;
-    box-shadow: 0 10px 30px rgba(0,0,0,0.35); padding: 8px 12px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.35); padding: 12px 16px;
 }
 .st-key-chat_box [data-testid="stChatMessage"] {background: rgba(255,255,255,0.88); border-radius: 12px; padding: 8px 12px; margin-bottom: 8px; color: #1f2937;}
 .st-key-chat_box [data-testid="stChatMessage"] p, .st-key-chat_box [data-testid="stChatMessage"] li {color: #1f2937; font-size: 14px;}
 
+/* Input bar fixed at the bottom */
 .st-key-dock {
     position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%);
     width: min(880px, 94vw); z-index: 999;
@@ -140,13 +147,13 @@ if "history" not in st.session_state:
 if "pending" not in st.session_state:
     st.session_state.pending = None
 
-st.markdown(
-    '<div class="hero"><h1>Welcome to <span>Athena</span></h1>'
-    '<p>Your internal IT and office assistant. Type or speak your question below.</p></div>',
-    unsafe_allow_html=True,
-)
-
-if not st.session_state.history:
+# Top area: heading, example questions, and clear button. Always visible.
+with st.container(key="top_area"):
+    st.markdown(
+        '<div class="hero"><h1>Welcome to <span>Athena</span></h1>'
+        '<p>Your internal IT and office assistant. Type or speak your question below.</p></div>',
+        unsafe_allow_html=True,
+    )
     st.markdown('<p class="examples-note">Try one of these:</p>', unsafe_allow_html=True)
     examples = [
         "How do I move a mailbox to a new database?",
@@ -157,10 +164,10 @@ if not st.session_state.history:
     for i, (col, example) in enumerate(zip(cols, examples)):
         if col.button(example, use_container_width=True, key=f"ex_{i}"):
             st.session_state.pending = example
-else:
-    if st.button("Clear chat"):
-        st.session_state.history = []
-        st.rerun()
+    if st.session_state.history:
+        if st.button("Clear chat"):
+            st.session_state.history = []
+            st.rerun()
 
 # The input bar: robot icon, text box, voice recorder, send button
 audio_bytes = None
@@ -209,9 +216,9 @@ if question:
         answer = ask_athena(question)
     st.session_state.history.append({"q": question, "a": answer})
 
-# The chat box appears only after the first question
+# Chat box appears after the first question, newest answer at the top
 if st.session_state.history:
-    with st.container(key="chat_box", height=230):
+    with st.container(key="chat_box"):
         for item in reversed(st.session_state.history):
             with st.chat_message("user", avatar="🧑‍💼"):
                 st.write(item["q"])
