@@ -26,6 +26,10 @@ client = Groq(api_key=os.getenv("GROQ_API_KEY"))
 db = chromadb.PersistentClient(path="athena_db")
 collection = db.get_collection(name="athena_docs")
 
+# Athena's robot picture. If robot.png is missing, the 🤖 emoji is shown instead.
+ROBOT_FILE = "robot.png"
+HAS_ROBOT = os.path.exists(ROBOT_FILE)
+
 # Seconds of silence after speaking before the recording stops by itself
 SILENCE_SECONDS = 8.0
 
@@ -132,6 +136,7 @@ st.markdown("""
     border-top: 3px solid #14b8a6;
 }
 .bot-icon {font-size: 30px; text-align: center; line-height: 1;}
+.st-key-dock img {width: 52px !important; height: auto; border-radius: 50%;}
 .st-key-dock [data-testid="stTextInput"] input {background: #f1f5f9; border: none; border-radius: 999px; color: #0f172a;}
 .st-key-dock .st-key-send_btn button {
     background: #14b8a6 !important; color: #ffffff !important; border: none !important;
@@ -169,12 +174,15 @@ with st.container(key="top_area"):
             st.session_state.history = []
             st.rerun()
 
-# The input bar: robot icon, text box, voice recorder, send button
+# The input bar: robot picture, text box, voice recorder, send button
 audio_bytes = None
 with st.container(key="dock"):
     c_bot, c_text, c_mic, c_send = st.columns([1, 6, 2, 1], vertical_alignment="center")
     with c_bot:
-        st.markdown('<div class="bot-icon">🤖</div>', unsafe_allow_html=True)
+        if HAS_ROBOT:
+            st.image(ROBOT_FILE, width=52)
+        else:
+            st.markdown('<div class="bot-icon">🤖</div>', unsafe_allow_html=True)
     with c_text:
         st.text_input(
             "Question",
