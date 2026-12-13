@@ -1,4 +1,5 @@
 import os
+import base64
 import hashlib
 import streamlit as st
 import chromadb
@@ -20,8 +21,17 @@ client = Groq(api_key=os.getenv("GROQ_API_KEY"))
 db = chromadb.PersistentClient(path="athena_db")
 collection = db.get_collection(name="athena_docs")
 
-# Use the local robot picture when it exists, otherwise the one on GitHub
-ROBOT_URL = "robot.png" if os.path.exists("robot.png") else "https://raw.githubusercontent.com/SunnyGupta04/Athena/main/robot.png"
+
+def robot_image_src():
+    """Embed the robot picture directly in the page so it always shows."""
+    if os.path.exists("robot.png"):
+        with open("robot.png", "rb") as f:
+            encoded = base64.b64encode(f.read()).decode()
+        return "data:image/png;base64," + encoded
+    return "https://raw.githubusercontent.com/SunnyGupta04/Athena/main/robot.png"
+
+
+ROBOT_SRC = robot_image_src()
 
 ROLE = """You are Athena, an internal IT and office assistant with the skills of a senior support engineer.
 You can:
@@ -98,10 +108,19 @@ div.stButton > button:hover {border-color: #5eead4; color: #5eead4;}
     box-shadow: 0 12px 34px rgba(0,0,0,0.35); padding: 10px 14px;
     border-top: 3px solid #14b8a6;
 }
-.st-key-dock img {border-radius: 50%; border: 2px solid #14b8a6; background: #ffffff;}
+.robot-badge {
+    width: 64px; height: 64px; border-radius: 50%;
+    background: #0b2d55; border: 3px solid #14b8a6;
+    display: flex; align-items: center; justify-content: center; overflow: hidden;
+}
+.robot-badge img {width: 100%; height: 100%; object-fit: contain;}
 .st-key-dock [data-testid="stTextInput"] input {background: #f1f5f9; border: none; border-radius: 999px; color: #0f172a;}
-.st-key-send_btn button {background: #14b8a6; color: #ffffff; border: none; border-radius: 50%; width: 44px; height: 44px; font-size: 18px;}
-.st-key-send_btn button:hover {background: #0d9488; color: #ffffff;}
+.st-key-dock .st-key-send_btn button {
+    background: #14b8a6 !important; color: #ffffff !important; border: none !important;
+    border-radius: 50% !important; width: 44px !important; height: 44px !important;
+    min-height: 44px !important; padding: 0 !important; font-size: 18px !important;
+}
+.st-key-dock .st-key-send_btn button:hover {background: #0d9488 !important; color: #ffffff !important;}
 </style>
 """, unsafe_allow_html=True)
 
@@ -138,11 +157,11 @@ for msg in st.session_state.messages:
     with st.chat_message(msg["role"], avatar="🧑‍💼" if msg["role"] == "user" else "🤖"):
         st.write(msg["content"])
 
-# The single input dock: robot, text box, microphone, and send button
+# The single input dock: robot, text box, microphone, send button
 with st.container(key="dock"):
-    c_bot, c_text, c_mic, c_send = st.columns([1, 6, 3, 1], vertical_alignment="center")
+    c_bot, c_text, c_mic, c_send = st.columns([1.4, 6, 3, 1], vertical_alignment="center")
     with c_bot:
-        st.image(ROBOT_URL, width=56)
+        st.markdown(f'<div class="robot-badge"><img src="{ROBOT_SRC}" alt="Athena"></div>', unsafe_allow_html=True)
     with c_text:
         st.text_input(
             "Question",
