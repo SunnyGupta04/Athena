@@ -100,7 +100,8 @@ st.markdown("""
         linear-gradient(160deg, #06152e 0%, #0b2d55 55%, #0e4f6e 100%);
     font-family: "Segoe UI", Arial, sans-serif;
 }
-.block-container {padding-top: 0; padding-bottom: 0; max-width: 100%;}
+/* Space at the top for the fixed heading, and at the bottom for the input bar */
+.block-container {max-width: 860px; padding-top: 330px; padding-bottom: 130px;}
 
 /* Fixed top area: heading and example questions always visible */
 .st-key-top_area {
@@ -116,16 +117,9 @@ st.markdown("""
 .st-key-top_area div.stButton > button {background: rgba(255,255,255,0.10); color: #ffffff; border: 1px solid rgba(255,255,255,0.35); border-radius: 12px;}
 .st-key-top_area div.stButton > button:hover {border-color: #5eead4; color: #5eead4;}
 
-/* Chat box: fills the space between the top area and the input bar, scrolls inside itself */
-.st-key-chat_box {
-    position: fixed; top: 300px; bottom: 112px; left: 50%; transform: translateX(-50%);
-    width: min(760px, 92vw); z-index: 998; overflow-y: auto;
-    background: linear-gradient(180deg, #f7f1e3 0%, #e9dcc0 100%);
-    border: 2px solid #b08d57; border-radius: 18px;
-    box-shadow: 0 10px 30px rgba(0,0,0,0.35); padding: 12px 16px;
-}
-.st-key-chat_box [data-testid="stChatMessage"] {background: rgba(255,255,255,0.88); border-radius: 12px; padding: 8px 12px; margin-bottom: 8px; color: #1f2937;}
-.st-key-chat_box [data-testid="stChatMessage"] p, .st-key-chat_box [data-testid="stChatMessage"] li {color: #1f2937; font-size: 14px;}
+/* Answers shown directly on the page, on light cards */
+[data-testid="stChatMessage"] {background: rgba(255,255,255,0.95); border-radius: 14px; padding: 12px 16px; margin-bottom: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.18); color: #0f172a;}
+[data-testid="stChatMessage"] p, [data-testid="stChatMessage"] li {color: #0f172a; font-size: 15px;}
 
 /* Input bar fixed at the bottom */
 .st-key-dock {
@@ -224,11 +218,9 @@ if question:
         answer = ask_athena(question)
     st.session_state.history.append({"q": question, "a": answer})
 
-# Chat box appears after the first question, newest answer at the top
-if st.session_state.history:
-    with st.container(key="chat_box"):
-        for item in reversed(st.session_state.history):
-            with st.chat_message("user", avatar="🧑‍💼"):
-                st.write(item["q"])
-            with st.chat_message("assistant", avatar="🤖"):
-                st.write(item["a"])
+# Answers appear directly on the page, newest first, under the examples
+for item in reversed(st.session_state.history):
+    with st.chat_message("user", avatar="🧑‍💼"):
+        st.write(item["q"])
+    with st.chat_message("assistant", avatar="🤖"):
+        st.write(item["a"])
