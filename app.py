@@ -20,9 +20,8 @@ client = Groq(api_key=os.getenv("GROQ_API_KEY"))
 db = chromadb.PersistentClient(path="athena_db")
 collection = db.get_collection(name="athena_docs")
 
-REPO_IMAGES = "https://raw.githubusercontent.com/SunnyGupta04/Athena/main/"
-ROBOT_URL = REPO_IMAGES + "robot.png"
-BACKGROUND_URL = REPO_IMAGES + "background.png"
+# Use the local robot picture when it exists, otherwise the one on GitHub
+ROBOT_URL = "robot.png" if os.path.exists("robot.png") else "https://raw.githubusercontent.com/SunnyGupta04/Athena/main/robot.png"
 
 ROLE = """You are Athena, an internal IT and office assistant with the skills of a senior support engineer.
 You can:
@@ -56,74 +55,72 @@ def transcribe(audio_bytes):
     return result.text
 
 
+def submit_text():
+    """Move the typed question into the pending slot and clear the box."""
+    text = st.session_state.get("question_text", "").strip()
+    if text:
+        st.session_state.pending = text
+    st.session_state.question_text = ""
+
+
 st.set_page_config(page_title="Athena - Internal IT Assistant", page_icon="🤖", layout="centered", initial_sidebar_state="collapsed")
 
-CSS = """
+st.markdown("""
 <style>
 #MainMenu, footer, [data-testid="stHeader"], [data-testid="stToolbar"] {display: none !important;}
 .stApp {
-    background: linear-gradient(135deg, rgba(245,247,248,0.92) 0%, rgba(185,230,236,0.92) 100%), url("BACKGROUND_URL") center / cover fixed;
+    min-height: 100vh;
+    background:
+        radial-gradient(circle at 12% 8%, rgba(45,212,191,0.28), transparent 38%),
+        radial-gradient(circle at 88% 92%, rgba(56,189,248,0.30), transparent 42%),
+        linear-gradient(160deg, #06152e 0%, #0b2d55 55%, #0e4f6e 100%);
     font-family: "Segoe UI", Arial, sans-serif;
 }
-.block-container {max-width: 860px; padding-top: 1.5rem; padding-bottom: 7rem;}
+.block-container {max-width: 860px; padding-top: 2rem; padding-bottom: 200px;}
 
-.athena-hero {padding: 10px 4px 18px 4px;}
-.athena-hero h1 {font-size: 46px; font-weight: 800; color: #1e293b; margin: 0; letter-spacing: -1px;}
-.athena-hero .dot {color: #0ea5b7;}
-.athena-hero .tag {font-size: 13px; letter-spacing: 3px; color: #0f766e; text-transform: uppercase; margin-top: 4px; font-weight: 600;}
-.athena-hero .desc {color: #475569; font-size: 15px; margin-top: 10px; line-height: 1.5;}
+.hero {text-align: center; padding: 12px 0 6px 0;}
+.hero h1 {color: #ffffff; font-size: 44px; font-weight: 800; margin: 0; letter-spacing: -0.5px;}
+.hero h1 span {color: #5eead4;}
+.hero p {color: #cbd5e1; font-size: 16px; margin-top: 10px;}
 
-[data-testid="stChatMessage"] {background: rgba(255,255,255,0.92); border-radius: 14px; padding: 12px 16px; box-shadow: 0 1px 4px rgba(0,0,0,0.06); margin-bottom: 10px;}
-.empty {text-align: center; color: #475569; padding: 18px 0 8px 0;}
+.examples-note {color: #e2e8f0; text-align: center; margin-top: 14px; font-size: 14px;}
+div.stButton > button {background: rgba(255,255,255,0.10); color: #ffffff; border: 1px solid rgba(255,255,255,0.35); border-radius: 12px;}
+div.stButton > button:hover {border-color: #5eead4; color: #5eead4;}
 
-/* Round robot button in the bottom-right corner */
-.st-key-voice_fab {position: fixed; right: 28px; bottom: 28px; z-index: 1000; width: auto;}
-.st-key-voice_fab button {
-    width: 96px; height: 96px; border-radius: 50%; border: 3px solid white;
-    background: #ffffff url("ROBOT_URL") center / 80% no-repeat;
-    box-shadow: 0 8px 22px rgba(14,116,144,0.35);
+[data-testid="stChatMessage"] {background: rgba(255,255,255,0.95); border-radius: 16px; padding: 12px 16px; box-shadow: 0 2px 10px rgba(0,0,0,0.15); margin-bottom: 12px; color: #0f172a;}
+[data-testid="stChatMessage"] p, [data-testid="stChatMessage"] li {color: #0f172a;}
+
+/* One input dock at the bottom: robot, text box, microphone, send */
+.st-key-dock {
+    position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%);
+    width: min(880px, 94vw); z-index: 999;
+    background: rgba(255,255,255,0.97); border-radius: 24px;
+    box-shadow: 0 12px 34px rgba(0,0,0,0.35); padding: 10px 14px;
+    border-top: 3px solid #14b8a6;
 }
-.st-key-voice_fab button:hover {transform: scale(1.06);}
-.st-key-voice_fab button p {color: transparent !important; font-size: 0 !important;}
+.st-key-dock img {border-radius: 50%; border: 2px solid #14b8a6; background: #ffffff;}
+.st-key-dock [data-testid="stTextInput"] input {background: #f1f5f9; border: none; border-radius: 999px; color: #0f172a;}
+.st-key-send_btn button {background: #14b8a6; color: #ffffff; border: none; border-radius: 50%; width: 44px; height: 44px; font-size: 18px;}
+.st-key-send_btn button:hover {background: #0d9488; color: #ffffff;}
 </style>
-"""
-CSS = CSS.replace("BACKGROUND_URL", BACKGROUND_URL).replace("ROBOT_URL", ROBOT_URL)
-st.markdown(CSS, unsafe_allow_html=True)
-
-# Title block, styled like the reference design
-st.markdown(
-    '<div class="athena-hero">'
-    '<h1>Athena<span class="dot">.</span></h1>'
-    '<div class="tag">Internal IT Support Assistant</div>'
-    '<div class="desc">Ask questions, draft and review emails, check sentiment, and find official links.</div>'
-    '</div>',
-    unsafe_allow_html=True,
-)
-
-# Robot button in the bottom-right corner. Clicking it opens the voice panel.
-with st.container(key="voice_fab"):
-    with st.popover("Athena"):
-        st.image(ROBOT_URL, width=120)
-        st.markdown("**Athena Voice Assistant**")
-        st.caption("Click record, speak your question, then click stop.")
-        recording = st.audio_input("Record your question", label_visibility="collapsed")
-
-voice_question = None
-if recording is not None:
-    audio_bytes = recording.getvalue()
-    digest = hashlib.md5(audio_bytes).hexdigest()
-    if digest != st.session_state.get("last_recording"):
-        st.session_state.last_recording = digest
-        voice_question = transcribe(audio_bytes)
+""", unsafe_allow_html=True)
 
 if "messages" not in st.session_state:
     st.session_state.messages = []
+if "pending" not in st.session_state:
+    st.session_state.pending = None
+
+# Heading: Welcome to Athena
+st.markdown(
+    '<div class="hero"><h1>Welcome to <span>Athena</span></h1>'
+    '<p>Your internal IT and office assistant. Type or speak your question below.</p></div>',
+    unsafe_allow_html=True,
+)
 
 if st.session_state.messages and st.button("Clear chat"):
     st.session_state.messages = []
     st.rerun()
 
-clicked = None
 examples = [
     "How do I move a mailbox to a new database?",
     "What does a batch move command do?",
@@ -131,18 +128,44 @@ examples = [
 ]
 
 if not st.session_state.messages:
-    st.markdown('<div class="empty"><h3>Welcome to Athena</h3>Ask a question about the company IT documents, or choose an example below.</div>', unsafe_allow_html=True)
+    st.markdown('<p class="examples-note">Try one of these:</p>', unsafe_allow_html=True)
     cols = st.columns(3)
-    for col, example in zip(cols, examples):
-        if col.button(example, use_container_width=True):
-            clicked = example
+    for i, (col, example) in enumerate(zip(cols, examples)):
+        if col.button(example, use_container_width=True, key=f"ex_{i}"):
+            st.session_state.pending = example
 
 for msg in st.session_state.messages:
     with st.chat_message(msg["role"], avatar="🧑‍💼" if msg["role"] == "user" else "🤖"):
         st.write(msg["content"])
 
-typed_question = st.chat_input("Type your question to Athena...")
-question = typed_question or voice_question or clicked
+# The single input dock: robot, text box, microphone, and send button
+with st.container(key="dock"):
+    c_bot, c_text, c_mic, c_send = st.columns([1, 6, 3, 1], vertical_alignment="center")
+    with c_bot:
+        st.image(ROBOT_URL, width=56)
+    with c_text:
+        st.text_input(
+            "Question",
+            key="question_text",
+            placeholder="Type your question to Athena...",
+            label_visibility="collapsed",
+            on_change=submit_text,
+        )
+    with c_mic:
+        recording = st.audio_input("Speak", label_visibility="collapsed")
+    with c_send:
+        st.button("➤", key="send_btn", on_click=submit_text)
+
+# Turn a new voice recording into a pending question
+if recording is not None:
+    audio_bytes = recording.getvalue()
+    digest = hashlib.md5(audio_bytes).hexdigest()
+    if digest != st.session_state.get("last_recording"):
+        st.session_state.last_recording = digest
+        st.session_state.pending = transcribe(audio_bytes)
+
+question = st.session_state.pending
+st.session_state.pending = None
 
 if question:
     st.session_state.messages.append({"role": "user", "content": question})
