@@ -1,4 +1,5 @@
 import os
+import base64
 import hashlib
 import streamlit as st
 import chromadb
@@ -20,8 +21,20 @@ client = Groq(api_key=os.getenv("GROQ_API_KEY"))
 db = chromadb.PersistentClient(path="athena_db")
 collection = db.get_collection(name="athena_docs")
 
-ROBOT_FILE = "robot.png"
-HAS_ROBOT = os.path.exists(ROBOT_FILE)
+
+def robot_image_src():
+    """Embed the robot picture in the page. Returns None if the file is missing."""
+    if os.path.exists("robot.png"):
+        with open("robot.png", "rb") as f:
+            return "data:image/png;base64," + base64.b64encode(f.read()).decode()
+    return None
+
+
+ROBOT_SRC = robot_image_src()
+if ROBOT_SRC:
+    ROBOT_HTML = f'<img src="{ROBOT_SRC}" alt="Athena">'
+else:
+    ROBOT_HTML = '<span class="robot-emoji">🤖</span>'
 
 ROLE = """You are Athena, an internal IT and office assistant with the skills of a senior support engineer.
 You can:
@@ -101,25 +114,17 @@ st.markdown("""
 div.stButton > button {background: rgba(255,255,255,0.10); color: #ffffff; border: 1px solid rgba(255,255,255,0.35); border-radius: 12px;}
 div.stButton > button:hover {border-color: #5eead4; color: #5eead4;}
 
-/* Smaller chat box, just above the input bar */
+/* Chat box: sits just above the input bar, parchment style */
 .st-key-chat_box {
-    position: fixed; bottom: 112px; left: 50%; transform: translateX(-50%);
-    width: min(620px, 90vw); z-index: 998;
+    position: fixed; bottom: 120px; left: 50%; transform: translateX(-50%);
+    width: min(880px, 94vw); z-index: 998;
     background: linear-gradient(180deg, #f7f1e3 0%, #e9dcc0 100%);
     border: 2px solid #b08d57; border-radius: 18px;
-    box-shadow: 0 10px 30px rgba(0,0,0,0.35); padding: 8px 12px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.35); padding: 10px 14px;
 }
-.st-key-chat_box [data-testid="stChatMessage"] {background: rgba(255,255,255,0.88); border-radius: 12px; padding: 8px 12px; margin-bottom: 8px; color: #1f2937;}
-.st-key-chat_box [data-testid="stChatMessage"] p, .st-key-chat_box [data-testid="stChatMessage"] li {color: #1f2937; font-size: 14px;}
-.chat-hint {color: #6b5a3c; text-align: center; font-style: italic; padding: 30px 0;}
-
-/* Robot perched on the top-right corner of the chat box */
-.st-key-mascot {
-    position: fixed; bottom: 300px; left: calc(50% + min(310px, 45vw) - 70px);
-    z-index: 1000; width: 96px;
-}
-.st-key-mascot img {width: 96px; height: auto; filter: drop-shadow(0 6px 10px rgba(0,0,0,0.35));}
-.mascot-emoji {font-size: 64px; line-height: 1;}
+.st-key-chat_box [data-testid="stChatMessage"] {background: rgba(255,255,255,0.85); border-radius: 14px; padding: 10px 14px; margin-bottom: 10px; color: #1f2937;}
+.st-key-chat_box [data-testid="stChatMessage"] p, .st-key-chat_box [data-testid="stChatMessage"] li {color: #1f2937;}
+.chat-hint {color: #6b5a3c; text-align: center; font-style: italic; padding: 40px 0;}
 
 /* Input bar fixed at the bottom */
 .st-key-dock {
@@ -129,7 +134,13 @@ div.stButton > button:hover {border-color: #5eead4; color: #5eead4;}
     box-shadow: 0 12px 34px rgba(0,0,0,0.35); padding: 10px 14px;
     border-top: 3px solid #14b8a6;
 }
-.st-key-dock img {width: 56px; height: auto;}
+.robot-badge {
+    width: 66px; height: 66px; border-radius: 50%;
+    background: #0b2d55; border: 3px solid #14b8a6;
+    display: flex; align-items: center; justify-content: center; overflow: hidden;
+}
+.robot-badge img {width: 100%; height: 100%; object-fit: contain;}
+.robot-emoji {font-size: 34px;}
 .st-key-dock [data-testid="stTextInput"] input {background: #f1f5f9; border: none; border-radius: 999px; color: #0f172a;}
 .st-key-dock .st-key-send_btn button {
     background: #14b8a6 !important; color: #ffffff !important; border: none !important;
@@ -170,12 +181,9 @@ else:
 
 # The input bar: robot, text box, microphone, send button
 with st.container(key="dock"):
-    c_bot, c_text, c_mic, c_send = st.columns([1.2, 6, 3, 1], vertical_alignment="center")
+    c_bot, c_text, c_mic, c_send = st.columns([1.4, 6, 3, 1], vertical_alignment="center")
     with c_bot:
-        if HAS_ROBOT:
-            st.image(ROBOT_FILE, width=56)
-        else:
-            st.markdown('<span class="mascot-emoji" style="font-size:40px">🤖</span>', unsafe_allow_html=True)
+        st.markdown(f'<div class="robot-badge">{ROBOT_HTML}</div>', unsafe_allow_html=True)
     with c_text:
         st.text_input(
             "Question",
@@ -205,15 +213,8 @@ if question:
         answer = ask_athena(question)
     st.session_state.history.append({"q": question, "a": answer})
 
-# Robot mascot on the chat box corner
-with st.container(key="mascot"):
-    if HAS_ROBOT:
-        st.image(ROBOT_FILE, width=96)
-    else:
-        st.markdown('<span class="mascot-emoji">🤖</span>', unsafe_allow_html=True)
-
-# Chat box above the input bar. Newest exchange is at the top.
-with st.container(key="chat_box", height=230):
+# Chat box above the input bar. Newest exchange is at the top, so it shows without scrolling.
+with st.container(key="chat_box", height=340):
     if not st.session_state.history:
         st.markdown('<p class="chat-hint">Your conversation with Athena will appear here.</p>', unsafe_allow_html=True)
     for item in reversed(st.session_state.history):
