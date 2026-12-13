@@ -1,6 +1,7 @@
-﻿streamlit
+streamlit
 python-docx
 chromadb
 python-dotenv
 requests
 groq
+ddgs
