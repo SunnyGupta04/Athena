@@ -20,6 +20,10 @@ client = Groq(api_key=os.getenv("GROQ_API_KEY"))
 db = chromadb.PersistentClient(path="athena_db")
 collection = db.get_collection(name="athena_docs")
 
+REPO_IMAGES = "https://raw.githubusercontent.com/SunnyGupta04/Athena/main/"
+ROBOT_URL = REPO_IMAGES + "robot.png"
+BACKGROUND_URL = REPO_IMAGES + "background.png"
+
 ROLE = """You are Athena, an internal IT and office assistant with the skills of a senior support engineer.
 You can:
 1. Answer IT questions using the company document context.
@@ -54,32 +58,53 @@ def transcribe(audio_bytes):
 
 st.set_page_config(page_title="Athena - Internal IT Assistant", page_icon="🤖", layout="centered", initial_sidebar_state="collapsed")
 
-st.markdown("""
+CSS = """
 <style>
 #MainMenu, footer, [data-testid="stHeader"], [data-testid="stToolbar"] {display: none !important;}
-.stApp {background: #f1f5f9; font-family: "Segoe UI", Arial, sans-serif;}
-.block-container {max-width: 860px; padding-top: 1.2rem; padding-bottom: 7rem;}
-.athena-header {background: linear-gradient(90deg, #0b2a5b, #1e4fa3); color: white; padding: 18px 24px; border-radius: 14px; display: flex; align-items: center; gap: 16px; box-shadow: 0 4px 14px rgba(11,42,91,0.25); margin-bottom: 18px;}
-.athena-logo {width: 48px; height: 48px; border-radius: 50%; background: white; color: #0b2a5b; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 22px;}
-.athena-title {font-size: 22px; font-weight: 700; margin: 0;}
-.athena-sub {font-size: 13px; opacity: 0.85; margin: 0;}
-.athena-status {margin-left: auto; background: #22c55e; color: white; padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 600;}
-[data-testid="stChatMessage"] {background: white; border-radius: 14px; padding: 12px 16px; box-shadow: 0 1px 4px rgba(0,0,0,0.06); margin-bottom: 10px;}
-.empty {text-align: center; color: #475569; padding: 18px 0 8px 0;}
-.st-key-voice_fab {position: fixed; right: 28px; bottom: 28px; z-index: 1000; width: auto;}
-.st-key-voice_fab button {width: 68px; height: 68px; border-radius: 50%; background: linear-gradient(135deg, #1e4fa3, #0b2a5b); color: white; font-size: 32px; border: none; box-shadow: 0 6px 18px rgba(11,42,91,0.4);}
-.st-key-voice_fab button:hover {transform: scale(1.06); color: white;}
-.st-key-voice_fab button p {font-size: 32px; margin: 0;}
-</style>
-""", unsafe_allow_html=True)
+.stApp {
+    background: linear-gradient(135deg, rgba(245,247,248,0.92) 0%, rgba(185,230,236,0.92) 100%), url("BACKGROUND_URL") center / cover fixed;
+    font-family: "Segoe UI", Arial, sans-serif;
+}
+.block-container {max-width: 860px; padding-top: 1.5rem; padding-bottom: 7rem;}
 
-# Header bar with the Athena name
-st.markdown('<div class="athena-header"><div class="athena-logo">A</div><div><p class="athena-title">Athena</p><p class="athena-sub">Internal IT Support Assistant</p></div><div class="athena-status">● Online</div></div>', unsafe_allow_html=True)
+.athena-hero {padding: 10px 4px 18px 4px;}
+.athena-hero h1 {font-size: 46px; font-weight: 800; color: #1e293b; margin: 0; letter-spacing: -1px;}
+.athena-hero .dot {color: #0ea5b7;}
+.athena-hero .tag {font-size: 13px; letter-spacing: 3px; color: #0f766e; text-transform: uppercase; margin-top: 4px; font-weight: 600;}
+.athena-hero .desc {color: #475569; font-size: 15px; margin-top: 10px; line-height: 1.5;}
+
+[data-testid="stChatMessage"] {background: rgba(255,255,255,0.92); border-radius: 14px; padding: 12px 16px; box-shadow: 0 1px 4px rgba(0,0,0,0.06); margin-bottom: 10px;}
+.empty {text-align: center; color: #475569; padding: 18px 0 8px 0;}
+
+/* Round robot button in the bottom-right corner */
+.st-key-voice_fab {position: fixed; right: 28px; bottom: 28px; z-index: 1000; width: auto;}
+.st-key-voice_fab button {
+    width: 96px; height: 96px; border-radius: 50%; border: 3px solid white;
+    background: #ffffff url("ROBOT_URL") center / 80% no-repeat;
+    box-shadow: 0 8px 22px rgba(14,116,144,0.35);
+}
+.st-key-voice_fab button:hover {transform: scale(1.06);}
+.st-key-voice_fab button p {color: transparent !important; font-size: 0 !important;}
+</style>
+"""
+CSS = CSS.replace("BACKGROUND_URL", BACKGROUND_URL).replace("ROBOT_URL", ROBOT_URL)
+st.markdown(CSS, unsafe_allow_html=True)
+
+# Title block, styled like the reference design
+st.markdown(
+    '<div class="athena-hero">'
+    '<h1>Athena<span class="dot">.</span></h1>'
+    '<div class="tag">Internal IT Support Assistant</div>'
+    '<div class="desc">Ask questions, draft and review emails, check sentiment, and find official links.</div>'
+    '</div>',
+    unsafe_allow_html=True,
+)
 
 # Robot button in the bottom-right corner. Clicking it opens the voice panel.
 with st.container(key="voice_fab"):
-    with st.popover("🤖"):
-        st.markdown("**🎙️ Athena Voice Assistant**")
+    with st.popover("Athena"):
+        st.image(ROBOT_URL, width=120)
+        st.markdown("**Athena Voice Assistant**")
         st.caption("Click record, speak your question, then click stop.")
         recording = st.audio_input("Record your question", label_visibility="collapsed")
 
