@@ -116,7 +116,6 @@ div.stButton > button:hover {border-color: #5eead4; color: #5eead4;}
 }
 .st-key-chat_box [data-testid="stChatMessage"] {background: rgba(255,255,255,0.88); border-radius: 12px; padding: 8px 12px; margin-bottom: 8px; color: #1f2937;}
 .st-key-chat_box [data-testid="stChatMessage"] p, .st-key-chat_box [data-testid="stChatMessage"] li {color: #1f2937; font-size: 14px;}
-.chat-hint {color: #6b5a3c; text-align: center; font-style: italic; padding: 30px 0;}
 
 .st-key-dock {
     position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%);
@@ -210,11 +209,11 @@ if question:
         answer = ask_athena(question)
     st.session_state.history.append({"q": question, "a": answer})
 
-with st.container(key="chat_box", height=230):
-    if not st.session_state.history:
-        st.markdown('<p class="chat-hint">Your conversation with Athena will appear here.</p>', unsafe_allow_html=True)
-    for item in reversed(st.session_state.history):
-        with st.chat_message("user", avatar="🧑‍💼"):
-            st.write(item["q"])
-        with st.chat_message("assistant", avatar="🤖"):
-            st.write(item["a"])
+# The chat box appears only after the first question
+if st.session_state.history:
+    with st.container(key="chat_box", height=230):
+        for item in reversed(st.session_state.history):
+            with st.chat_message("user", avatar="🧑‍💼"):
+                st.write(item["q"])
+            with st.chat_message("assistant", avatar="🤖"):
+                st.write(item["a"])
