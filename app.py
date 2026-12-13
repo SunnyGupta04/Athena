@@ -73,6 +73,11 @@ def submit_text():
     st.session_state.question_text = ""
 
 
+def clear_history():
+    """Empty the conversation."""
+    st.session_state.history = []
+
+
 def ask_athena(question):
     """Find context, search the web if needed, and get Athena's answer."""
     results = collection.query(query_texts=[question], n_results=3)
@@ -100,10 +105,8 @@ st.markdown("""
         linear-gradient(160deg, #06152e 0%, #0b2d55 55%, #0e4f6e 100%);
     font-family: "Segoe UI", Arial, sans-serif;
 }
-/* Room at the top for the heading, and at the bottom so answers are not hidden behind the input bar */
 .block-container {max-width: 860px; padding-top: 2rem; padding-bottom: 150px;}
 
-/* Heading and examples scroll with the page */
 .hero {text-align: center; padding: 8px 0 4px 0;}
 .hero h1 {color: #ffffff; font-size: 44px; font-weight: 800; margin: 0; letter-spacing: -0.5px;}
 .hero h1 span {color: #5eead4;}
@@ -112,11 +115,10 @@ st.markdown("""
 div.stButton > button {background: rgba(255,255,255,0.10); color: #ffffff; border: 1px solid rgba(255,255,255,0.35); border-radius: 12px;}
 div.stButton > button:hover {border-color: #5eead4; color: #5eead4;}
 
-/* Answers on light cards */
 [data-testid="stChatMessage"] {background: rgba(255,255,255,0.95); border-radius: 14px; padding: 12px 16px; margin-bottom: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.18); color: #0f172a;}
 [data-testid="stChatMessage"] p, [data-testid="stChatMessage"] li, [data-testid="stChatMessage"] td, [data-testid="stChatMessage"] th {color: #0f172a; font-size: 15px;}
 
-/* Input bar fixed at the bottom */
+/* Input bar fixed at the bottom, with robot, clear chat, text box, mic and send */
 .st-key-dock {
     position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%);
     width: min(880px, 94vw); z-index: 999;
@@ -127,6 +129,12 @@ div.stButton > button:hover {border-color: #5eead4; color: #5eead4;}
 .bot-icon {font-size: 30px; text-align: center; line-height: 1;}
 .st-key-dock img {width: 52px !important; height: auto; border-radius: 50%;}
 .st-key-dock [data-testid="stTextInput"] input {background: #f1f5f9; border: none; border-radius: 999px; color: #0f172a;}
+.st-key-dock .st-key-clear_btn button {
+    background: #e2e8f0 !important; color: #0f172a !important; border: none !important;
+    border-radius: 999px !important; padding: 6px 10px !important; font-size: 13px !important;
+    min-height: 36px !important; white-space: nowrap;
+}
+.st-key-dock .st-key-clear_btn button:hover {background: #cbd5e1 !important; color: #0f172a !important;}
 .st-key-dock .st-key-send_btn button {
     background: #14b8a6 !important; color: #ffffff !important; border: none !important;
     border-radius: 50% !important; width: 44px !important; height: 44px !important;
@@ -158,11 +166,6 @@ for i, (col, example) in enumerate(zip(cols, examples)):
     if col.button(example, use_container_width=True, key=f"ex_{i}"):
         st.session_state.pending = example
 
-if st.session_state.history:
-    if st.button("Clear chat"):
-        st.session_state.history = []
-        st.rerun()
-
 # Answers appear here, newest first, and scroll with the page
 for item in reversed(st.session_state.history):
     with st.chat_message("user", avatar="🧑‍💼"):
@@ -170,15 +173,18 @@ for item in reversed(st.session_state.history):
     with st.chat_message("assistant", avatar="🤖"):
         st.write(item["a"])
 
-# The input bar: robot picture, text box, voice recorder, send button
+# The input bar: robot picture, clear chat, text box, voice recorder, send button
 audio_bytes = None
 with st.container(key="dock"):
-    c_bot, c_text, c_mic, c_send = st.columns([1, 6, 2, 1], vertical_alignment="center")
+    c_bot, c_clear, c_text, c_mic, c_send = st.columns([1, 1.6, 5, 2, 1], vertical_alignment="center")
     with c_bot:
         if HAS_ROBOT:
             st.image(ROBOT_FILE, width=52)
         else:
             st.markdown('<div class="bot-icon">🤖</div>', unsafe_allow_html=True)
+    with c_clear:
+        if st.session_state.history:
+            st.button("Clear chat", key="clear_btn", on_click=clear_history)
     with c_text:
         st.text_input(
             "Question",
