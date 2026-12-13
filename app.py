@@ -4,6 +4,7 @@ import streamlit as st
 import chromadb
 from dotenv import load_dotenv
 from groq import Groq
+from ddgs import DDGS
 
 load_dotenv()
 
@@ -18,6 +19,38 @@ if not os.path.exists("athena_db"):
 client = Groq(api_key=os.getenv("GROQ_API_KEY"))
 db = chromadb.PersistentClient(path="athena_db")
 collection = db.get_collection(name="athena_docs")
+
+ROLE = """You are Athena, an internal IT and office assistant with the skills of a senior support engineer.
+You can:
+1. Answer IT questions using the company document context.
+2. Draft professional emails when asked. Only write drafts; never claim an email was sent.
+3. Review an email the user pastes: summarize it, list action items, and point out risks or unclear parts.
+4. Check the sentiment of an email or message (positive, neutral, negative, or urgent) and suggest a tone for the reply.
+5. Share public, official documentation links from the web search results, with a one-line explanation of each. Only use links that appear in the web results or the company context. Never invent links.
+Give clear numbered steps for any procedure. Warn the user before any command that changes a live system, and recommend confirming with the IT team first.
+If the answer is not in the context or the web results, say you do not know."""
+
+WEB_WORDS = ["link", "search", "public", "official", "website", "web", "latest", "documentation", "docs", "reference", "download"]
+
+
+def web_search(query):
+    """Search the web and return a short list of results with links."""
+    try:
+        with DDGS() as ddgs:
+            results = list(ddgs.text(query, max_results=4))
+        return "\n".join(f"- {r['title']}: {r['href']} ({r['body']})" for r in results)
+    except Exception:
+        return "Web search is not available right now."
+
+
+def transcribe(audio_bytes):
+    """Turn a voice recording into text using Whisper."""
+    result = client.audio.transcriptions.create(
+        file=("question.wav", audio_bytes),
+        model="whisper-large-v3-turbo",
+    )
+    return result.text
+
 
 st.set_page_config(page_title="Athena - Internal IT Assistant", page_icon="🤖", layout="centered", initial_sidebar_state="collapsed")
 
@@ -40,35 +73,6 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
-
-def spoken_summary(answer):
-    """Ask the model for a short spoken version of the answer, under the voice limit."""
-    request = ("Summarize the answer below for a spoken reply. Use at most two short sentences, "
-               "plain words, and no commands or code. Keep it under 180 characters.\n\n" + answer)
-    reply = client.chat.completions.create(model="openai/gpt-oss-120b", messages=[{"role": "user", "content": request}])
-    return reply.choices[0].message.content.strip()[:190]
-
-
-def speak(text):
-    """Turn a short text into one audio clip using the Orpheus voice."""
-    response = client.audio.speech.create(
-        model="canopylabs/orpheus-v1-english",
-        voice="hannah",
-        input=text,
-        response_format="wav",
-    )
-    return response.read()
-
-
-def transcribe(audio_bytes):
-    """Turn a voice recording into text using Whisper."""
-    result = client.audio.transcriptions.create(
-        file=("question.wav", audio_bytes),
-        model="whisper-large-v3-turbo",
-    )
-    return result.text
-
-
 # Header bar with the Athena name
 st.markdown('<div class="athena-header"><div class="athena-logo">A</div><div><p class="athena-title">Athena</p><p class="athena-sub">Internal IT Support Assistant</p></div><div class="athena-status">● Online</div></div>', unsafe_allow_html=True)
 
@@ -78,7 +82,6 @@ with st.container(key="voice_fab"):
         st.markdown("**🎙️ Athena Voice Assistant**")
         st.caption("Click record, speak your question, then click stop.")
         recording = st.audio_input("Record your question", label_visibility="collapsed")
-        speak_answers = st.checkbox("Speak answers aloud", value=True)
 
 voice_question = None
 if recording is not None:
@@ -123,18 +126,19 @@ if question:
 
     results = collection.query(query_texts=[question], n_results=3)
     context = "\n\n".join(results["documents"][0])
-    rules = "Answer using only the context below. If the answer is not in the context, say you do not know. If your answer includes commands that change a live system, warn the user to confirm with their IT team before running them."
-    prompt = rules + "\n\nContext:\n" + context + "\n\nQuestion: " + question
+
+    needs_web = any(word in question.lower() for word in WEB_WORDS)
+    web_context = web_search(question) if needs_web else "No web search was needed."
+
+    prompt = (ROLE
+              + "\n\nCompany document context:\n" + context
+              + "\n\nWeb search results:\n" + web_context
+              + "\n\nUser request:\n" + question)
 
     with st.chat_message("assistant", avatar="🤖"):
-        with st.spinner("Athena is thinking..."):
+        with st.spinner("Athena is working on it..."):
             reply = client.chat.completions.create(model="openai/gpt-oss-120b", messages=[{"role": "user", "content": prompt}])
             answer = reply.choices[0].message.content
         st.write(answer)
-        if speak_answers:
-            with st.spinner("Athena is speaking..."):
-                summary = spoken_summary(answer)
-                st.caption("Spoken summary: " + summary)
-                st.audio(speak(summary), format="audio/wav", autoplay=True)
 
     st.session_state.messages.append({"role": "assistant", "content": answer})
