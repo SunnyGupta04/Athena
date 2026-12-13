@@ -6,6 +6,12 @@ from dotenv import load_dotenv
 from groq import Groq
 from ddgs import DDGS
 
+try:
+    from audio_recorder_streamlit import audio_recorder
+    HAS_AUTO_STOP = True
+except ImportError:
+    HAS_AUTO_STOP = False
+
 load_dotenv()
 
 # On Streamlit Community Cloud, the key comes from the app's Secrets settings
@@ -20,7 +26,8 @@ client = Groq(api_key=os.getenv("GROQ_API_KEY"))
 db = chromadb.PersistentClient(path="athena_db")
 collection = db.get_collection(name="athena_docs")
 
-ROBOT_URL = "https://raw.githubusercontent.com/SunnyGupta04/Athena/main/robot.png"
+# Seconds of silence after speaking before the recording stops by itself
+SILENCE_SECONDS = 8.0
 
 ROLE = """You are Athena, an internal IT and office assistant with the skills of a senior support engineer.
 You can:
@@ -62,6 +69,20 @@ def submit_text():
     st.session_state.question_text = ""
 
 
+def ask_athena(question):
+    """Find context, search the web if needed, and get Athena's answer."""
+    results = collection.query(query_texts=[question], n_results=3)
+    context = "\n\n".join(results["documents"][0])
+    needs_web = any(word in question.lower() for word in WEB_WORDS)
+    web_context = web_search(question) if needs_web else "No web search was needed."
+    prompt = (ROLE
+              + "\n\nCompany document context:\n" + context
+              + "\n\nWeb search results:\n" + web_context
+              + "\n\nUser request:\n" + question)
+    reply = client.chat.completions.create(model="openai/gpt-oss-120b", messages=[{"role": "user", "content": prompt}])
+    return reply.choices[0].message.content
+
+
 st.set_page_config(page_title="Athena - Internal IT Assistant", page_icon="🤖", layout="centered", initial_sidebar_state="collapsed")
 
 st.markdown("""
@@ -75,21 +96,31 @@ st.markdown("""
         linear-gradient(160deg, #06152e 0%, #0b2d55 55%, #0e4f6e 100%);
     font-family: "Segoe UI", Arial, sans-serif;
 }
-.block-container {max-width: 860px; padding-top: 2rem; padding-bottom: 200px;}
+.block-container {max-width: 860px; padding-top: 1.5rem; padding-bottom: 60px;}
 
-.hero {text-align: center; padding: 12px 0 6px 0;}
+.hero {text-align: center; padding: 8px 0 4px 0;}
 .hero h1 {color: #ffffff; font-size: 44px; font-weight: 800; margin: 0; letter-spacing: -0.5px;}
 .hero h1 span {color: #5eead4;}
-.hero p {color: #cbd5e1; font-size: 16px; margin-top: 10px;}
+.hero p {color: #cbd5e1; font-size: 16px; margin-top: 8px;}
 
-.examples-note {color: #e2e8f0; text-align: center; margin-top: 14px; font-size: 14px;}
+.examples-note {color: #e2e8f0; text-align: center; margin-top: 12px; font-size: 14px;}
 div.stButton > button {background: rgba(255,255,255,0.10); color: #ffffff; border: 1px solid rgba(255,255,255,0.35); border-radius: 12px;}
 div.stButton > button:hover {border-color: #5eead4; color: #5eead4;}
 
-[data-testid="stChatMessage"] {background: rgba(255,255,255,0.95); border-radius: 16px; padding: 12px 16px; box-shadow: 0 2px 10px rgba(0,0,0,0.15); margin-bottom: 12px; color: #0f172a;}
-[data-testid="stChatMessage"] p, [data-testid="stChatMessage"] li {color: #0f172a;}
+.st-key-chat_box {
+    position: fixed; bottom: 112px; left: 50%; transform: translateX(-50%);
+    width: min(620px, 90vw); z-index: 998;
+    background: linear-gradient(180deg, #f7f1e3 0%, #e9dcc0 100%);
+    border: 2px solid #b08d57; border-radius: 18px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.35); padding: 8px 12px;
+}
+.st-key-chat_box [data-testid="stChatMessage"] {background: rgba(255,255,255,0.88); border-radius: 12px; padding: 8px 12px; margin-bottom: 8px; color: #1f2937;}
+.st-key-chat_box [data-testid="stChatMessage"] p, .st-key-chat_box [data-testid="stChatMessage"] li {color: #1f2937; font-size: 14px;}
+.chat-hint {color: #6b5a3c; text-align: center; font-style: italic; padding: 30px 0;}
 
-/* One input dock at the bottom: robot, text box, mic, send */
+.st-key-mascot {position: fixed; bottom: 292px; left: calc(50% + min(310px, 45vw) - 60px); z-index: 1000;}
+.mascot-emoji {font-size: 56px; line-height: 1; filter: drop-shadow(0 4px 8px rgba(0,0,0,0.35));}
+
 .st-key-dock {
     position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%);
     width: min(880px, 94vw); z-index: 999;
@@ -97,51 +128,50 @@ div.stButton > button:hover {border-color: #5eead4; color: #5eead4;}
     box-shadow: 0 12px 34px rgba(0,0,0,0.35); padding: 10px 14px;
     border-top: 3px solid #14b8a6;
 }
-.st-key-dock img {border-radius: 50%; border: 2px solid #14b8a6; background: #ffffff;}
+.bot-icon {font-size: 30px; text-align: center; line-height: 1;}
 .st-key-dock [data-testid="stTextInput"] input {background: #f1f5f9; border: none; border-radius: 999px; color: #0f172a;}
-.st-key-send_btn button {background: #14b8a6; color: #ffffff; border: none; border-radius: 50%; width: 44px; height: 44px; font-size: 18px;}
-.st-key-send_btn button:hover {background: #0d9488; color: #ffffff;}
+.st-key-dock .st-key-send_btn button {
+    background: #14b8a6 !important; color: #ffffff !important; border: none !important;
+    border-radius: 50% !important; width: 44px !important; height: 44px !important;
+    min-height: 44px !important; padding: 0 !important; font-size: 18px !important;
+}
+.st-key-dock .st-key-send_btn button:hover {background: #0d9488 !important; color: #ffffff !important;}
 </style>
 """, unsafe_allow_html=True)
 
-if "messages" not in st.session_state:
-    st.session_state.messages = []
+if "history" not in st.session_state:
+    st.session_state.history = []
 if "pending" not in st.session_state:
     st.session_state.pending = None
 
-# Heading: Welcome to Athena
 st.markdown(
     '<div class="hero"><h1>Welcome to <span>Athena</span></h1>'
     '<p>Your internal IT and office assistant. Type or speak your question below.</p></div>',
     unsafe_allow_html=True,
 )
 
-if st.session_state.messages and st.button("Clear chat"):
-    st.session_state.messages = []
-    st.rerun()
-
-examples = [
-    "How do I move a mailbox to a new database?",
-    "What does a batch move command do?",
-    "How do I check the status of a move request?",
-]
-
-if not st.session_state.messages:
+if not st.session_state.history:
     st.markdown('<p class="examples-note">Try one of these:</p>', unsafe_allow_html=True)
+    examples = [
+        "How do I move a mailbox to a new database?",
+        "What does a batch move command do?",
+        "How do I check the status of a move request?",
+    ]
     cols = st.columns(3)
     for i, (col, example) in enumerate(zip(cols, examples)):
         if col.button(example, use_container_width=True, key=f"ex_{i}"):
             st.session_state.pending = example
+else:
+    if st.button("Clear chat"):
+        st.session_state.history = []
+        st.rerun()
 
-for msg in st.session_state.messages:
-    with st.chat_message(msg["role"], avatar="🧑‍💼" if msg["role"] == "user" else "🤖"):
-        st.write(msg["content"])
-
-# The single input dock: robot, text box, microphone, and send button
+# The input bar: robot icon, text box, voice recorder, send button
+audio_bytes = None
 with st.container(key="dock"):
-    c_bot, c_text, c_mic, c_send = st.columns([1, 6, 3, 1], vertical_alignment="center")
+    c_bot, c_text, c_mic, c_send = st.columns([1, 6, 2, 1], vertical_alignment="center")
     with c_bot:
-        st.image(ROBOT_URL, width=56)
+        st.markdown('<div class="bot-icon">🤖</div>', unsafe_allow_html=True)
     with c_text:
         st.text_input(
             "Question",
@@ -151,13 +181,26 @@ with st.container(key="dock"):
             on_change=submit_text,
         )
     with c_mic:
-        recording = st.audio_input("Speak", label_visibility="collapsed")
+        if HAS_AUTO_STOP:
+            audio_bytes = audio_recorder(
+                text="",
+                recording_color="#ef4444",
+                neutral_color="#14b8a6",
+                icon_name="microphone",
+                icon_size="2x",
+                pause_threshold=SILENCE_SECONDS,
+                key="voice_recorder",
+            )
+        else:
+            recording = st.audio_input("Speak", label_visibility="collapsed")
+            audio_bytes = recording.getvalue() if recording is not None else None
     with c_send:
         st.button("➤", key="send_btn", on_click=submit_text)
 
-# Turn a new voice recording into a pending question
-if recording is not None:
-    audio_bytes = recording.getvalue()
+if not HAS_AUTO_STOP:
+    st.caption("Auto-stop after silence is not active yet. Install audio-recorder-streamlit and restart the app.")
+
+if audio_bytes:
     digest = hashlib.md5(audio_bytes).hexdigest()
     if digest != st.session_state.get("last_recording"):
         st.session_state.last_recording = digest
@@ -165,27 +208,19 @@ if recording is not None:
 
 question = st.session_state.pending
 st.session_state.pending = None
-
 if question:
-    st.session_state.messages.append({"role": "user", "content": question})
-    with st.chat_message("user", avatar="🧑‍💼"):
-        st.write(question)
+    with st.spinner("Athena is working on it..."):
+        answer = ask_athena(question)
+    st.session_state.history.append({"q": question, "a": answer})
 
-    results = collection.query(query_texts=[question], n_results=3)
-    context = "\n\n".join(results["documents"][0])
+with st.container(key="mascot"):
+    st.markdown('<span class="mascot-emoji">🤖</span>', unsafe_allow_html=True)
 
-    needs_web = any(word in question.lower() for word in WEB_WORDS)
-    web_context = web_search(question) if needs_web else "No web search was needed."
-
-    prompt = (ROLE
-              + "\n\nCompany document context:\n" + context
-              + "\n\nWeb search results:\n" + web_context
-              + "\n\nUser request:\n" + question)
-
-    with st.chat_message("assistant", avatar="🤖"):
-        with st.spinner("Athena is working on it..."):
-            reply = client.chat.completions.create(model="openai/gpt-oss-120b", messages=[{"role": "user", "content": prompt}])
-            answer = reply.choices[0].message.content
-        st.write(answer)
-
-    st.session_state.messages.append({"role": "assistant", "content": answer})
+with st.container(key="chat_box", height=230):
+    if not st.session_state.history:
+        st.markdown('<p class="chat-hint">Your conversation with Athena will appear here.</p>', unsafe_allow_html=True)
+    for item in reversed(st.session_state.history):
+        with st.chat_message("user", avatar="🧑‍💼"):
+            st.write(item["q"])
+        with st.chat_message("assistant", avatar="🤖"):
+            st.write(item["a"])
