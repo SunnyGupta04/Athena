@@ -118,9 +118,6 @@ div.stButton > button:hover {border-color: #5eead4; color: #5eead4;}
 .st-key-chat_box [data-testid="stChatMessage"] p, .st-key-chat_box [data-testid="stChatMessage"] li {color: #1f2937; font-size: 14px;}
 .chat-hint {color: #6b5a3c; text-align: center; font-style: italic; padding: 30px 0;}
 
-.st-key-mascot {position: fixed; bottom: 292px; left: calc(50% + min(310px, 45vw) - 60px); z-index: 1000;}
-.mascot-emoji {font-size: 56px; line-height: 1; filter: drop-shadow(0 4px 8px rgba(0,0,0,0.35));}
-
 .st-key-dock {
     position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%);
     width: min(880px, 94vw); z-index: 999;
@@ -212,9 +209,6 @@ if question:
     with st.spinner("Athena is working on it..."):
         answer = ask_athena(question)
     st.session_state.history.append({"q": question, "a": answer})
-
-with st.container(key="mascot"):
-    st.markdown('<span class="mascot-emoji">🤖</span>', unsafe_allow_html=True)
 
 with st.container(key="chat_box", height=230):
     if not st.session_state.history:
