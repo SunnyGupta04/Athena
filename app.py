@@ -5,6 +5,7 @@ import chromadb
 from dotenv import load_dotenv
 from groq import Groq
 from ddgs import DDGS
+from embedder import HashEmbedding
 
 try:
     from audio_recorder_streamlit import audio_recorder
@@ -24,7 +25,7 @@ if not os.path.exists("athena_db"):
 
 client = Groq(api_key=os.getenv("GROQ_API_KEY"))
 db = chromadb.PersistentClient(path="athena_db")
-collection = db.get_collection(name="athena_docs")
+collection = db.get_collection(name="athena_docs", embedding_function=HashEmbedding())
 
 # Athena's robot picture. If robot.png is missing, the 🤖 emoji is shown instead.
 ROBOT_FILE = "robot.png"
@@ -118,7 +119,6 @@ div.stButton > button:hover {border-color: #5eead4; color: #5eead4;}
 [data-testid="stChatMessage"] {background: rgba(255,255,255,0.95); border-radius: 14px; padding: 12px 16px; margin-bottom: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.18); color: #0f172a;}
 [data-testid="stChatMessage"] p, [data-testid="stChatMessage"] li, [data-testid="stChatMessage"] td, [data-testid="stChatMessage"] th {color: #0f172a; font-size: 15px;}
 
-/* Input bar fixed at the bottom, with robot, clear chat, text box, mic and send */
 .st-key-dock {
     position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%);
     width: min(880px, 94vw); z-index: 999;
@@ -149,7 +149,6 @@ if "history" not in st.session_state:
 if "pending" not in st.session_state:
     st.session_state.pending = None
 
-# Heading and examples
 st.markdown(
     '<div class="hero"><h1>Welcome to <span>Athena</span></h1>'
     '<p>Your internal IT and office assistant. Type or speak your question below.</p></div>',
@@ -166,14 +165,12 @@ for i, (col, example) in enumerate(zip(cols, examples)):
     if col.button(example, use_container_width=True, key=f"ex_{i}"):
         st.session_state.pending = example
 
-# Answers appear here, newest first, and scroll with the page
 for item in reversed(st.session_state.history):
     with st.chat_message("user", avatar="🧑‍💼"):
         st.write(item["q"])
     with st.chat_message("assistant", avatar="🤖"):
         st.write(item["a"])
 
-# The input bar: robot picture, clear chat, text box, voice recorder, send button
 audio_bytes = None
 with st.container(key="dock"):
     c_bot, c_clear, c_text, c_mic, c_send = st.columns([1, 1.6, 5, 2, 1], vertical_alignment="center")
