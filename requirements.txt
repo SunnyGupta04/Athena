@@ -5,3 +5,5 @@ python-dotenv
 requests
 groq
 ddgs
+audio-recorder-streamlit
+scikit-learn
